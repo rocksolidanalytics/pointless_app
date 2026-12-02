@@ -97,6 +97,8 @@
   .item{border:1px solid var(--line); border-radius:10px; padding:11px 13px; margin-bottom:9px}
   .item p{margin:0 0 9px; font-size:.94rem}
   .item .muted{color:var(--muted); font-size:.86rem}
+  .item .row{flex-wrap:wrap}
+  .item:focus{outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(245,200,66,.18)}
   .msg{border-left:3px solid var(--gold); padding:10px 0 10px 12px; margin:14px 0; font-size:.94rem}
   .msg.bad{border-color:var(--red)}
   .msg.good{border-color:var(--mint)}
@@ -583,10 +585,12 @@
     card.appendChild(delBtn);
 
     var inner = el("div", { "class": "inner" });
-    var det = el("details", {}, [
-      el("summary", { text: "Answers so far" + (r.to_review > 0 ? " (" + r.to_review + " need a decision)" : "") }),
-      inner
-    ]);
+    var summary = el("summary", { text: "Answers so far" + (r.to_review > 0 ? " (" + r.to_review + " need a decision)" : "") });
+    var det = el("details", {}, [summary, inner]);
+    var toCheckNode = null;
+    if (r.to_review > 0) {
+      toCheckNode = meta.lastChild;
+    }
     det.addEventListener("toggle", function () {
       if (!det.open || inner.dataset.loaded) return;
       inner.dataset.loaded = "1";
@@ -599,19 +603,62 @@
         var all = (both[1] && both[1].ok) ? both[1].answers : [];
         inner.innerHTML = "";
         if (!res.ok || !res.rows.length) { inner.appendChild(el("p", { "class": "sub", text: "Nothing submitted yet." })); return; }
-        var needs = res.rows.filter(function (x) { return x.status !== "resolved"; });
+        // Waiting on the host: suggestions, and auto-binned answers nobody has confirmed yet.
+        // Answers already binned by hand are decided and stay out of the queue.
+        var needs = res.rows.filter(function (x) {
+          return x.status === "review" || (x.status === "binned" && x.method !== "manual");
+        });
         var fine = res.rows.filter(function (x) { return x.status === "resolved"; });
 
-        if (needs.length) {
-          inner.appendChild(el("p", { "class": "sub", text: "These need a decision" }));
-          needs.forEach(function (x) { inner.appendChild(reviewItem(x, r, master, refresh, all)); });
-        }
-        inner.appendChild(el("p", { "class": "sub", text: fine.length + " answers matched cleanly" }));
-        var chips = el("div", { "class": "chips" });
-        fine.forEach(function (x) {
-          chips.appendChild(el("span", { text: x.raw + (norm(x.raw) === norm(x.resolved_to || "") ? "" : " \u2192 " + x.resolved_to) }));
+        // Same answer typed by several people: one decision covers them all.
+        var groups = [], byKey = {};
+        needs.forEach(function (x) {
+          var k = norm(x.raw);
+          if (!byKey[k]) { byKey[k] = { raw: x.raw, ids: [], first: x }; groups.push(byKey[k]); }
+          byKey[k].ids.push(x.id);
         });
+        groups.sort(function (a, b) { return b.ids.length - a.ids.length || norm(a.raw).localeCompare(norm(b.raw)); });
+
+        var left = needs.length;
+        var queueHead = el("p", { "class": "sub" });
+        var queue = el("div", { "class": "queue" });
+        var chips = el("div", { "class": "chips" });
+        var fineHead = el("p", { "class": "sub" });
+        var fineCount = fine.length;
+
+        function paint() {
+          queueHead.textContent = left
+            ? left + (left === 1 ? " answer needs" : " answers need") + " a decision. Keys: Y accept, B bin, N add as new, \u2193\u2191 move."
+            : "All sorted.";
+          fineHead.textContent = fineCount + " answers matched";
+          summary.textContent = "Answers so far" + (left ? " (" + left + " need a decision)" : "");
+          if (toCheckNode) toCheckNode.textContent = left ? " \u00b7 " + left + " to check" : "";
+        }
+
+        function addChip(raw, to) {
+          chips.insertBefore(el("span", { text: raw + (norm(raw) === norm(to || "") ? "" : " \u2192 " + to) }), chips.firstChild);
+        }
+
+        // Called by each queue item once its decision has been saved.
+        function decided(group, outcome) {
+          left -= group.ids.length;
+          if (outcome.matched) {
+            fineCount += group.ids.length;
+            addChip(group.raw + (group.ids.length > 1 ? " \u00d7" + group.ids.length : ""), outcome.matched);
+          }
+          paint();
+        }
+
+        inner.appendChild(queueHead);
+        groups.forEach(function (g) { queue.appendChild(reviewItem(g, r, master, all, decided)); });
+        inner.appendChild(queue);
+        inner.appendChild(fineHead);
+        fine.forEach(function (x) { addChip(x.raw, x.resolved_to); });
         inner.appendChild(chips);
+        paint();
+
+        var firstItem = queue.querySelector(".item");
+        if (firstItem) firstItem.focus({ preventScroll: true });
       }).catch(function () {
         inner.innerHTML = "";
         inner.appendChild(note("Could not load the answers for this round.", "bad"));
@@ -664,63 +711,103 @@
     return card;
   }
 
-  function reviewItem(x, r, master, refresh, allAnswers) {
-    var item = el("div", { "class": "item" });
-    item.appendChild(el("p", { text: x.raw }));
+  // One queue entry: every copy of the same typed answer, decided in a single tap.
+  // Decisions are saved in the background; the entry leaves the queue at once and
+  // only comes back (with the reason) if the save fails. Nothing else on the page reloads.
+  function reviewItem(g, r, master, allAnswers, decided) {
+    var x = g.first;
+    var autoBinned = x.status === "binned";
+    var item = el("div", { "class": "item", tabindex: "0" });
+    var title = el("p", {}, [el("b", { text: g.raw })]);
+    if (g.ids.length > 1) title.appendChild(el("span", { "class": "muted", text: "  \u00d7" + g.ids.length + " people" }));
+    item.appendChild(title);
     item.appendChild(el("p", {
       "class": "muted",
-      text: x.resolved_to ? "Closest match: " + x.resolved_to + " (" + Math.round((x.confidence || 0) * 100) + "%)" : "No close match"
+      text: x.resolved_to && !autoBinned
+        ? "Closest match: " + x.resolved_to + " (" + Math.round((x.confidence || 0) * 100) + "%)"
+        : "Not on the answer list"
     }));
+    var err = el("div");
 
-    function act(action, canonId) {
-      rpc("pointless_admin_resolve", {
-        p_join_code: r.join_code, p_admin_key: master, p_answer_id: x.id,
-        p_action: action, p_canonical_id: canonId || null
-      }).then(function (res) {
-        if (res && res.ok === false) {
-          item.appendChild(note("Could not apply that: " + res.error, "bad"));
-          return;
-        }
-        item.remove();
-        refresh();
-      }).catch(function () {
-        item.appendChild(note("Could not apply that. Try again.", "bad"));
+    function next() {
+      var sib = item.nextElementSibling || item.previousElementSibling;
+      return sib && sib.classList.contains("item") ? sib : null;
+    }
+
+    function act(action, canonId, label) {
+      var after = next();
+      var parent = item.parentNode, ref = item.nextSibling;
+      item.remove();                                   // optimistic: gone straight away
+      if (after) after.focus({ preventScroll: true });
+      Promise.all(g.ids.map(function (id) {
+        return rpc("pointless_admin_resolve", {
+          p_join_code: r.join_code, p_admin_key: master, p_answer_id: id,
+          p_action: action, p_canonical_id: canonId || null
+        });
+      })).then(function (all) {
+        var bad = all.filter(function (res) { return res && res.ok === false; });
+        if (bad.length) throw new Error(bad[0].error || "failed");
+        decided(g, { matched: action === "bin" ? null : (label || g.raw) });
+      }).catch(function (e) {
+        // put it back where it was, with the reason, so nothing is lost
+        parent.insertBefore(item, ref && ref.parentNode === parent ? ref : null);
+        err.innerHTML = "";
+        err.appendChild(note("Could not save that (" + (e && e.message ? e.message : "network") + "). Try again.", "bad"));
+        item.focus({ preventScroll: true });
       });
     }
 
+    var acceptable = x.resolved_to && !autoBinned;
     var b = el("div", { "class": "row" });
-    if (x.resolved_to) {
+    if (acceptable) {
       b.appendChild(el("button", {
-        "class": "ghost small", text: "It is " + x.resolved_to,
-        onclick: function () { act("accept", x.suggestion_id); }
+        "class": "small", text: "It is " + x.resolved_to,
+        onclick: function () { act("accept", x.suggestion_id, x.resolved_to); }
       }));
     }
-    b.appendChild(el("button", { "class": "danger small", text: "Bin", onclick: function () { act("bin"); } }));
+    b.appendChild(el("button", { "class": "danger small", text: autoBinned ? "Wrong, bin it" : "Bin", onclick: function () { act("bin"); } }));
+    b.appendChild(el("button", { "class": "ghost small", text: "Add as new", onclick: function () { act("new", null, g.raw); } }));
     item.appendChild(b);
 
     if (allAnswers && allAnswers.length) {
-      var pick = el("select", { style: "margin-top:9px" });
-      pick.appendChild(el("option", { value: "", text: "Link it to an existing answer\u2026" }));
+      // Picking from the list links it straight away: no second button to find.
+      var pick = el("select", { style: "margin-top:8px", "aria-label": "Link to an existing answer" });
+      pick.appendChild(el("option", { value: "", text: "Or it means\u2026" }));
       allAnswers.forEach(function (a) {
         pick.appendChild(el("option", { value: a.id, text: a.answer }));
       });
-      item.appendChild(pick);
-
-      var linkBtn = el("button", { "class": "ghost small", text: "Link", style: "margin-top:6px" });
-      linkBtn.addEventListener("click", function () {
-        if (!pick.value) {
-          item.appendChild(note("Pick an answer from the list first.", "bad"));
-          return;
-        }
-        act("accept", pick.value);
+      // Mouse/touch: choosing an option links it. Keyboard: arrows only browse, Enter links,
+      // so stepping through the list can never link the wrong answer by accident.
+      var viaKeys = false;
+      function linkPicked() {
+        if (pick.value) act("accept", pick.value, pick.options[pick.selectedIndex].text);
+      }
+      pick.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); viaKeys = false; linkPicked(); }
+        else if (e.key.indexOf("Arrow") === 0 || e.key.length === 1) viaKeys = true;
       });
-      item.appendChild(linkBtn);
+      pick.addEventListener("change", function () {
+        if (viaKeys) { viaKeys = false; return; }
+        linkPicked();
+      });
+      item.appendChild(pick);
     }
+    item.appendChild(err);
 
-    item.appendChild(el("button", {
-      "class": "ghost small", text: "It is a new answer, add it", style: "margin-top:6px",
-      onclick: function () { act("new"); }
-    }));
+    item.addEventListener("keydown", function (e) {
+      if (e.target.tagName === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
+      var k = e.key.toLowerCase();
+      if ((k === "y" || k === "enter") && acceptable && e.target === item) { e.preventDefault(); act("accept", x.suggestion_id, x.resolved_to); }
+      else if (k === "b") { e.preventDefault(); act("bin"); }
+      else if (k === "n") { e.preventDefault(); act("new", null, g.raw); }
+      else if (k === "arrowdown" || k === "j") {
+        e.preventDefault();
+        var d = item.nextElementSibling; if (d) { d.focus({ preventScroll: true }); d.scrollIntoView({ block: "nearest" }); }
+      } else if (k === "arrowup" || k === "k") {
+        e.preventDefault();
+        var u = item.previousElementSibling; if (u) { u.focus({ preventScroll: true }); u.scrollIntoView({ block: "nearest" }); }
+      }
+    });
 
     return item;
   }
