@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Who's Who</title>
+<style>
+  :root{
+    --ink:#0D1B3E; --ink2:#152551; --ink3:#1C2F63;
+    --line:#2C3E72; --paper:#EEF1F8; --muted:#93A2C9;
+    --gold:#F5C842; --mint:#5BE7A9; --red:#FF7A7A;
+    --pad:18px;
+    --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; background:var(--ink); color:var(--paper); font-family:var(--sans)}
+  body{min-height:100dvh; padding:var(--pad) var(--pad) 48px; line-height:1.45}
+  .wrap{max-width:560px; margin:0 auto}
+  .wide{max-width:860px}
+  h1{font-size:1.5rem; font-weight:800; letter-spacing:-0.02em; margin:0 0 4px}
+  h2{font-size:1.05rem; font-weight:700; margin:26px 0 10px}
+  p{margin:0 0 12px}
+  .sub{color:var(--muted); font-size:.92rem; margin:0 0 20px}
+
+  input,textarea,select,button{font-family:inherit; font-size:1rem}
+  input,textarea,select{width:100%; padding:13px 14px; background:var(--ink2); color:var(--paper);
+    border:1px solid var(--line); border-radius:10px; outline:none}
+  input:focus,textarea:focus,select:focus{border-color:var(--gold); box-shadow:0 0 0 3px rgba(245,200,66,.18)}
+  input[type=checkbox],input[type=radio]{width:auto; accent-color:var(--gold)}
+  label{display:block; font-size:.85rem; color:var(--muted); margin:14px 0 6px}
+  label.q{color:var(--paper); font-size:.95rem; font-weight:600}
+
+  button{display:block; width:100%; padding:14px 16px; border-radius:10px; border:1px solid transparent;
+    background:var(--gold); color:#231A00; font-weight:750; cursor:pointer}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  button.ghost{background:transparent; color:var(--paper); border-color:var(--line)}
+  button.danger{background:transparent; color:var(--red); border-color:var(--line)}
+  button.small{padding:9px 10px; font-size:.85rem; font-weight:650; width:auto}
+  .row{display:flex; gap:8px}
+  .row>*{flex:1}
+  .gap{height:12px}
+
+  .msg{border-left:3px solid var(--gold); padding:10px 0 10px 12px; margin:14px 0; font-size:.94rem}
+  .msg.bad{border-color:var(--red)}
+  .msg.good{border-color:var(--mint)}
+  a{color:var(--gold)}
+  .code{font-variant-numeric:tabular-nums; letter-spacing:.12em; font-weight:800}
+  .foot{margin-top:34px; color:var(--muted); font-size:.85rem}
+  .foot a{margin-right:16px}
+
+  /* ---- puzzle */
+  .status{display:flex; justify-content:center; gap:28px; background:var(--ink2); border-radius:12px;
+    padding:14px 12px; margin:16px 0; font-weight:750; font-size:1.05rem}
+  .status b{color:var(--gold); font-variant-numeric:tabular-nums}
+  .status .pulse b{animation:pop .5s ease-out 1}
+  .starter{font-size:1.05rem; margin:4px 0 14px}
+  .starter b{font-weight:800}
+  .grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:10px}
+  .card{display:flex; flex-direction:column; justify-content:space-between; text-align:left;
+    min-height:150px; padding:12px; border-radius:12px; border:2px solid var(--line); background:var(--ink2);
+    color:var(--paper); font-weight:700; font-size:.95rem; line-height:1.2; width:auto}
+  .card .cost{color:var(--gold); font-weight:650; font-size:.9rem}
+  .card .ans{color:var(--paper); font-weight:600; font-size:1rem; overflow-wrap:break-word; hyphens:auto; margin-top:8px}
+  .card .lab{color:var(--muted); font-size:.8rem; font-weight:650; text-transform:uppercase; letter-spacing:.04em}
+  .card.open{background:var(--ink3); border-color:var(--gold); cursor:default}
+  .card.missed{opacity:.75; border-style:dashed}
+  .card.flip{animation:flip .35s ease-out 1}
+  button.card:hover:not(:disabled){border-color:var(--muted)}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 0}
+  .chips span{background:transparent; border:1px solid var(--red); color:var(--red); border-radius:99px; padding:5px 11px; font-size:.85rem; text-decoration:line-through}
+  .guessbox{margin-top:16px; padding:14px; border:1px solid var(--gold); border-radius:12px; background:var(--ink2)}
+  .result{text-align:center; padding:18px 0 6px}
+  .result .big{font-size:4.6rem; font-weight:800; letter-spacing:-0.05em; line-height:1; color:var(--gold); font-variant-numeric:tabular-nums}
+  .result.lost .big{color:var(--red)}
+  .result .who{font-size:1.6rem; font-weight:800; margin:10px 0 4px}
+  @keyframes pop{0%{transform:scale(1)} 35%{transform:scale(1.25)} 100%{transform:scale(1)}}
+  @keyframes flip{0%{transform:rotateY(90deg)} 100%{transform:rotateY(0)}}
+  @keyframes shake{0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)}}
+  .shake{animation:shake .4s ease-in-out 1}
+
+  /* ---- lists */
+  .list{list-style:none; margin:0; padding:0}
+  .list li{display:flex; justify-content:space-between; align-items:center; gap:10px;
+    border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:9px}
+  .list li.today{border-color:var(--gold)}
+  .list li .meta{color:var(--muted); font-size:.85rem}
+  .list li button{width:auto; padding:9px 14px}
+  .badge{font-size:.75rem; font-weight:700; padding:3px 9px; border-radius:99px; border:1px solid var(--line); white-space:nowrap; color:var(--muted)}
+  .badge.good{color:var(--mint); border-color:var(--mint)}
+  .badge.gold{color:var(--gold); border-color:var(--gold)}
+  .badge.bad{color:var(--red); border-color:var(--red)}
+  table{width:100%; border-collapse:collapse; font-size:.95rem}
+  th,td{text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:.82rem}
+  td.n{text-align:right; font-variant-numeric:tabular-nums; font-weight:700}
+  details{border:1px solid var(--line); border-radius:10px; margin-top:12px; padding:0 13px}
+  details summary{padding:13px 0; cursor:pointer; font-weight:700; list-style:none; font-size:.94rem}
+  details summary::-webkit-details-marker{display:none}
+  details summary::after{content:" \25be"; color:var(--muted); float:right}
+  details[open] summary::after{content:" \25b4"}
+  details .inner{padding-bottom:14px}
+
+  /* ---- admin question editor */
+  .qrow{border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px}
+  .qrow.starter{border-color:var(--gold)}
+  .qrow .row{align-items:flex-end}
+  .qrow .tools{display:flex; gap:6px; align-items:center; margin-top:10px; flex-wrap:wrap}
+  .qrow .tools label{margin:0; display:flex; gap:6px; align-items:center}
+  .qrow .cost{max-width:92px}
+  @media (max-width:420px){ .card{min-height:128px; font-size:.88rem; padding:10px} }
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+
+<script>
+  var CONFIG = {
+    URL: "https://grwihhxbwfcwpvyqpdkr.supabase.co",
+    KEY: "sb_publishable_x8f1dkvo-EkMdBxz98vzZA_eNTrKqGN"
+  };
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  var app = document.getElementById("app");
+  var GUESSES = 5, WRONG_PENALTY = 2;
+
+  // ---------------------------------------------------------------- plumbing
+
+  function rpc(fn, args) {
+    return fetch(CONFIG.URL + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": CONFIG.KEY,
+        "Authorization": "Bearer " + CONFIG.KEY
+      },
+      body: JSON.stringify(args || {})
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t || ("HTTP " + r.status)); });
+      return r.json();
+    });
+  }
+
+  function store(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(k);
+      if (v === null) { localStorage.removeItem(k); return null; }
+      localStorage.setItem(k, v);
+      return v;
+    } catch (e) { return null; }
+  }
+
+  function deviceToken() {
+    var t = store("whoswho_device");
+    if (!t) {
+      t = "d-" + (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+      store("whoswho_device", t);
+    }
+    return t;
+  }
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "text") n.textContent = attrs[k];
+      else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false) n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+
+  function clear(wide) { app.innerHTML = ""; app.className = wide ? "wrap wide" : "wrap"; window.scrollTo(0, 0); }
+  function note(text, kind) { return el("div", { "class": "msg " + (kind || ""), text: text }); }
+  function go(hash) { location.hash = hash; }
+  function baseUrl() { return location.origin + location.pathname; }
+  function copy(text) { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {}); }
+  function spacer() { return el("div", { "class": "gap" }); }
+
+  function fmtDate(iso) {
+    if (!iso) return "";
+    var d = new Date(iso + "T12:00:00");
+    return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  }
+
+  function failed(where) {
+    return function () { where.innerHTML = ""; where.appendChild(note("Could not reach the server. Check your connection and reload.", "bad")); };
+  }
+
+  var ERRORS = {
+    no_such_game: "That code does not match any game. Check the link.",
+    not_started: "The guessing has not started yet.",
+    no_such_puzzle: "There is no puzzle with that number.",
+    not_released: "This one is not out yet. Come back on its day.",
+    closed: "The questionnaire is closed now that the game has started.",
+    bad_name: "Put your name in (2 to 60 characters).",
+    missing_answer: "Answer every question before you send it.",
+    name_taken: "Someone has already used that name. Add a surname initial so people can tell you apart.",
+    locked: "That can only be changed before the game starts.",
+    need_one_starter: "Pick exactly one question as the free opening clue.",
+    blank_question: "Every question needs a card title and a question.",
+    too_few: "You need at least two responses to start.",
+    none_left: "Every puzzle is already out.",
+    its_you: "This one is about you. Sit this one out."
+  };
+  function errText(code) { return ERRORS[code] || ("Something went wrong (" + code + ")."); }
+
+  // ---------------------------------------------------------------- home
+
+  function viewHome() {
+    clear();
+    app.appendChild(el("h1", { text: "Who's Who" }));
+    app.appendChild(el("p", { "class": "sub", text: "Guess the colleague from their answers. Enter the game code from the team channel." }));
+    var input = el("input", { placeholder: "Game code", autocapitalize: "characters", maxlength: "5" });
+    app.appendChild(input);
+    app.appendChild(spacer());
+    function join() { var c = input.value.trim().toUpperCase(); if (c) go("#/g/" + c); }
+    app.appendChild(el("button", { text: "Open game", onclick: join }));
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") join(); });
+    app.appendChild(el("div", { "class": "foot" }, [el("a", { href: "#/admin", text: "Running the game? Open the control room." })]));
+  }
+
+  // ---------------------------------------------------------------- game hub
+
+  function viewGame(code) {
+    clear();
+    app.appendChild(el("p", { "class": "sub", text: "Loading..." }));
+    rpc("whoswho_get_game", { p_code: code, p_device_token: deviceToken(), p_player_name: store("whoswho_name_" + code) }).then(function (g) {
+      if (!g.ok) { clear(); app.appendChild(el("h1", { text: "Who's Who" })); app.appendChild(note(errText(g.error), "bad")); return; }
+      if (g.status === "collecting") return viewQuestionnaire(g);
+      if (!playerName(g)) return viewWhoAreYou(g);
+      viewPuzzleList(g);
+    }).catch(failed(app));
+  }
+
+  function playerName(g) {
+    if (g.me) return g.me.name;
+    return store("whoswho_name_" + g.code);
+  }
+
+  function viewQuestionnaire(g, editing) {
+    clear();
+    app.appendChild(el("h1", { text: g.title }));
+
+    if (g.me && !editing) {
+      app.appendChild(note("Thanks " + g.me.name + ", you are in. " + g.responses + (g.responses === 1 ? " person has" : " people have") + " filled it in so far.", "good"));
+      app.appendChild(el("p", { text: "When the game starts, one colleague's answers go up each day and everyone guesses who it is. Keep it to yourself in the meantime." }));
+      app.appendChild(el("p", { "class": "sub", text: "Come back to this link once the host says it has started." }));
+      app.appendChild(el("button", { "class": "ghost", text: "Change my answers", onclick: function () { viewQuestionnaire(g, true); } }));
+      return;
+    }
+
+    app.appendChild(el("p", { "class": "sub", text: "Answer a few questions about yourself. Later on, colleagues will try to work out it is you from your answers, so be honest and a little specific. Nobody sees your answers until the game starts." }));
+
+    var form = el("form");
+    var nameIn = el("input", { placeholder: "Your name, as colleagues know you", maxlength: "60", value: g.me ? g.me.name : "", autocomplete: "name" });
+    form.appendChild(el("label", { "class": "q", text: "Your name" }));
+    form.appendChild(nameIn);
+    form.appendChild(el("p", { "class": "sub", style: "margin:6px 0 0", text: "Only used to check guesses and shown when your puzzle is solved." }));
+
+    var inputs = {};
+    g.questions.forEach(function (q) {
+      var input = el("input", { maxlength: "200", value: g.me && g.me.answers[q.id] ? g.me.answers[q.id] : "" });
+      inputs[q.id] = input;
+      form.appendChild(el("label", { "class": "q", text: q.prompt }));
+      form.appendChild(input);
+    });
+
+    var out = el("div");
+    form.appendChild(spacer());
+    form.appendChild(el("button", { type: "submit", text: g.me ? "Save changes" : "Send my answers" }));
+    form.appendChild(out);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var answers = {};
+      Object.keys(inputs).forEach(function (id) { answers[id] = inputs[id].value.trim(); });
+      out.innerHTML = "";
+      rpc("whoswho_submit_profile", { p_code: g.code, p_device_token: deviceToken(), p_name: nameIn.value.trim(), p_answers: answers })
+        .then(function (r) {
+          if (!r.ok) { out.appendChild(note(errText(r.error), "bad")); return; }
+          store("whoswho_name_" + g.code, nameIn.value.trim());
+          viewGame(g.code);
+        }).catch(failed(out));
+    });
+    app.appendChild(form);
+  }
+
+  function viewWhoAreYou(g) {
+    clear();
+    app.appendChild(el("h1", { text: g.title }));
+    app.appendChild(el("p", { "class": "sub", text: "First, who is playing? Your name goes on the leaderboard and keeps you off your own puzzle." }));
+    var sel = el("select");
+    sel.appendChild(el("option", { value: "", text: "Pick your name" }));
+    g.names.forEach(function (n) { sel.appendChild(el("option", { value: n.name, text: n.name })); });
+    sel.appendChild(el("option", { value: "__other", text: "I'm not on the list" }));
+    var other = el("input", { placeholder: "Your name", maxlength: "60", style: "display:none; margin-top:10px" });
+    sel.addEventListener("change", function () { other.style.display = sel.value === "__other" ? "block" : "none"; });
+    app.appendChild(sel);
+    app.appendChild(other);
+    app.appendChild(spacer());
+    var out = el("div");
+    app.appendChild(el("button", {
+      text: "Continue", onclick: function () {
+        var name = sel.value === "__other" ? other.value.trim() : sel.value;
+        if (!name || name.length < 2) { out.innerHTML = ""; out.appendChild(note("Pick or type your name.", "bad")); return; }
+        store("whoswho_name_" + g.code, name);
+        viewGame(g.code);
+      }
+    }));
+    app.appendChild(out);
+  }
+
+  function viewPuzzleList(g) {
+    clear();
+    var me = playerName(g);
+    app.appendChild(el("h1", { text: g.title }));
+    app.appendChild(el("p", { "class": "sub" }, [
+      "Playing as " + me + " \u00b7 ",
+      el("a", { href: "javascript:void 0", text: "not you?", onclick: function () { store("whoswho_name_" + g.code, null); viewWhoAreYou(g); } })
+    ]));
+
+    if (g.status === "finished") app.appendChild(note("The game is over. Every puzzle is open if you want to catch up, but the leaderboard is final in spirit.", ""));
+
+    var open = g.puzzles.filter(function (p) { return p.open; });
+    var later = g.puzzles.filter(function (p) { return !p.open; });
+
+    if (!open.length) {
+      app.appendChild(note("The first puzzle goes up on " + fmtDate(later.length ? later[0].release_on : null) + ".", ""));
+    }
+
+    var list = el("ul", { "class": "list" });
+    open.slice().reverse().forEach(function (p) {
+      var isToday = p.release_on === g.today;
+      var right;
+      var mine = p.mine;
+      if (mine) right = el("span", { "class": "badge gold", text: "This one is you" });
+      else if (p.result === "solved") right = el("span", { "class": "badge good", text: p.score + " pts" });
+      else if (p.result) right = el("span", { "class": "badge bad", text: "0 pts" });
+      else right = el("button", { text: p.started ? "Carry on" : "Play", onclick: function () { go("#/g/" + g.code + "/p/" + p.no); } });
+      var li = el("li", { "class": isToday ? "today" : "" }, [
+        el("div", {}, [el("b", { text: "Colleague #" + p.no }), el("div", { "class": "meta", text: isToday ? "Today" : fmtDate(p.release_on) })]),
+        right
+      ]);
+      if (p.result && !mine) {
+        li.style.cursor = "pointer";
+        li.addEventListener("click", function () { go("#/g/" + g.code + "/p/" + p.no); });
+      }
+      list.appendChild(li);
+    });
+    app.appendChild(list);
+
+    if (later.length) {
+      app.appendChild(el("p", { "class": "sub", style: "margin-top:14px",
+        text: later.length + " more to come, one each " + (later.length > 1 ? "working day" : "day") + ". Next: " + fmtDate(later[0].release_on) + "." }));
+    }
+
+    app.appendChild(el("button", { "class": "ghost", text: "Leaderboard", onclick: function () { go("#/g/" + g.code + "/board"); } }));
+    app.appendChild(rulesBlock(g));
+  }
+
+  function rulesBlock(g) {
+    var starter = g.questions.filter(function (q) { return q.is_starter; })[0];
+    var cards = g.questions.filter(function (q) { return !q.is_starter; });
+    return el("details", {}, [
+      el("summary", { text: "How to play" }),
+      el("div", { "class": "inner" }, [
+        el("p", { text: "Work out which colleague gave these answers, using as few clues as you can." }),
+        el("ul", {}, [
+          el("li", { text: "You start with one free clue" + (starter ? ": " + starter.label.toLowerCase() + "." : ".") }),
+          el("li", { text: "You can reveal up to " + cards.length + " more clues. Each one costs the points shown on its card." }),
+          el("li", { text: "Every puzzle starts at 100 points." }),
+          el("li", { text: "You have " + GUESSES + " guesses. A wrong guess costs " + WRONG_PENALTY + " points." }),
+          el("li", { text: "Give up or run out of guesses and you score 0 for that one." }),
+          el("li", { text: "One go each. No conferring until the day is out." })
+        ])
+      ])
+    ]);
+  }
+
+  // ---------------------------------------------------------------- puzzle
+
+  function viewPuzzle(code, no) {
+    clear();
+    app.appendChild(el("p", { "class": "sub", text: "Loading puzzle..." }));
+    var name = store("whoswho_name_" + code);
+    Promise.all([
+      rpc("whoswho_get_game", { p_code: code, p_device_token: deviceToken(), p_player_name: name }),
+      rpc("whoswho_puzzle_state", { p_code: code, p_no: no, p_device_token: deviceToken(), p_player_name: name })
+    ]).then(function (res) {
+      var g = res[0], s = res[1];
+      if (!g.ok) return puzzleMessage(code, errText(g.error));
+      name = g.me ? g.me.name : name;
+      if (!name && g.status !== "collecting") return viewWhoAreYou(g);
+      if (!s.ok) return puzzleMessage(code, errText(s.error));
+      renderPuzzle(g, s, name);
+    }).catch(failed(app));
+  }
+
+  function puzzleMessage(code, text) {
+    clear();
+    app.appendChild(el("h1", { text: "Who's Who" }));
+    app.appendChild(note(text, ""));
+    app.appendChild(el("button", { "class": "ghost", text: "Back to the puzzles", onclick: function () { go("#/g/" + code); } }));
+  }
+
+  function renderPuzzle(g, s, name, flash) {
+    clear();
+    var done = !!s.result;
+    var busy = false;
+
+    function act(action, target) {
+      if (busy) return;
+      busy = true;
+      return rpc("whoswho_act", {
+        p_code: g.code, p_no: s.no, p_device_token: deviceToken(), p_player_name: name, p_action: action, p_target: target || null
+      }).then(function (r) {
+        busy = false;
+        if (!r.ok) { puzzleMessage(g.code, errText(r.error)); return; }
+        renderPuzzle(g, r, name, { action: action, target: target, correct: r.correct });
+      }).catch(function () { busy = false; alert("Could not reach the server. Try again."); });
+    }
+
+    app.appendChild(el("p", { "class": "sub", style: "margin:0 0 6px" }, [
+      el("a", { href: "#/g/" + g.code, text: "\u2190 " + g.title })
+    ]));
+    app.appendChild(el("h1", { text: "Guess the colleague #" + s.no }));
+    app.appendChild(el("p", { "class": "sub", style: "margin:0", text: "Someone in the department gave these answers." }));
+
+    var pointsCell = el("span", {}, ["Points: ", el("b", { text: String(s.points) })]);
+    if (flash && !done && (flash.action === "reveal" || flash.correct === false)) pointsCell.className = "pulse";
+    app.appendChild(el("div", { "class": "status" }, [
+      pointsCell,
+      el("span", {}, ["Guesses left: ", el("b", { text: String(Math.max(0, s.guesses_left)) })])
+    ]));
+
+    if (done) app.appendChild(resultPanel(g, s));
+
+    if (s.starter) {
+      app.appendChild(el("p", { "class": "starter" }, [s.starter.label + ": ", el("b", { text: s.starter.answer || "" })]));
+    }
+
+    var grid = el("div", { "class": "grid" });
+    s.cards.forEach(function (c) {
+      var shown = c.answer !== null && c.answer !== undefined;
+      var card;
+      if (shown) {
+        var cls = "card open" + (!c.revealed ? " missed" : "") + (flash && flash.action === "reveal" && flash.target === c.id ? " flip" : "");
+        card = el("div", { "class": cls }, [
+          el("div", {}, [el("div", { "class": "lab", text: c.label }), el("div", { "class": "ans", text: c.answer || "\u2014" })]),
+          el("div", { "class": "cost", text: c.revealed ? "\u2212" + c.cost + " points" : "not used" })
+        ]);
+      } else {
+        card = el("button", {
+          "class": "card", disabled: done ? "disabled" : null,
+          "aria-label": "Reveal " + c.label + " for " + c.cost + " points",
+          onclick: function () { act("reveal", c.id); }
+        }, [el("span", { text: c.label }), el("span", { "class": "cost", text: "\u2212" + c.cost + " points" })]);
+      }
+      grid.appendChild(card);
+    });
+    app.appendChild(grid);
+
+    if (s.wrong.length) {
+      var chips = el("div", { "class": "chips" + (flash && flash.correct === false ? " shake" : "") });
+      s.wrong.forEach(function (n) { chips.appendChild(el("span", { text: n })); });
+      app.appendChild(el("p", { "class": "sub", style: "margin:16px 0 0", text: "Not them:" }));
+      app.appendChild(chips);
+    }
+
+    if (done) {
+      app.appendChild(spacer());
+      app.appendChild(el("div", { "class": "row" }, [
+        el("button", { "class": "ghost", text: "All puzzles", onclick: function () { go("#/g/" + g.code); } }),
+        el("button", { text: "Leaderboard", onclick: function () { go("#/g/" + g.code + "/board"); } })
+      ]));
+      return;
+    }
+
+    var guessArea = el("div");
+    var actions = el("div", { "class": "row", style: "margin-top:16px" }, [
+      el("button", { "class": "ghost", text: "Give up", onclick: giveUp }),
+      el("button", { text: "Guess", onclick: openGuess })
+    ]);
+    app.appendChild(actions);
+    app.appendChild(guessArea);
+    app.appendChild(rulesBlock(g));
+
+    var armed = false;
+    function giveUp(e) {
+      if (!armed) {
+        armed = true;
+        e.target.textContent = "Sure? Scores 0";
+        e.target.className = "danger";
+        setTimeout(function () { armed = false; e.target.textContent = "Give up"; e.target.className = "ghost"; }, 3000);
+        return;
+      }
+      act("give_up");
+    }
+
+    function openGuess() {
+      actions.style.display = "none";
+      guessArea.innerHTML = "";
+      var lower = name ? name.toLowerCase() : "";
+      var options = g.names.filter(function (n) {
+        return n.name.toLowerCase() !== lower && s.wrong.indexOf(n.name) === -1;
+      });
+      var sel = el("select");
+      sel.appendChild(el("option", { value: "", text: "Pick a colleague" }));
+      options.forEach(function (n) { sel.appendChild(el("option", { value: n.id, text: n.name })); });
+      var out = el("div");
+      guessArea.appendChild(el("div", { "class": "guessbox" }, [
+        el("label", { "class": "q", style: "margin-top:0", text: "Who is it?" }), sel,
+        el("p", { "class": "sub", style: "margin:8px 0 12px", text: "A wrong guess costs " + WRONG_PENALTY + " points." }),
+        el("div", { "class": "row" }, [
+          el("button", { "class": "ghost", text: "Cancel", onclick: function () { guessArea.innerHTML = ""; actions.style.display = "flex"; } }),
+          el("button", { text: "Lock it in", onclick: function () {
+            if (!sel.value) { out.innerHTML = ""; out.appendChild(note("Pick someone first.", "bad")); return; }
+            act("guess", sel.value);
+          } })
+        ]),
+        out
+      ]));
+      sel.focus();
+    }
+  }
+
+  function resultPanel(g, s) {
+    var won = s.result === "solved";
+    var head = won ? "Got it!" : s.result === "gave_up" ? "You gave up" : "Out of guesses";
+    return el("div", { "class": "result" + (won ? "" : " lost") }, [
+      el("div", { "class": "sub", style: "margin:0 0 6px", text: head }),
+      el("div", { "class": "big", text: String(s.points) }),
+      el("div", { "class": "sub", style: "margin:2px 0 0", text: "points" }),
+      el("div", { "class": "who", text: "It was " + s.answer }),
+      el("p", { "class": "sub", text: s.solved + " of " + s.played + " " + (s.played === 1 ? "player has" : "players have") + " got this one so far." })
+    ]);
+  }
+
+  // ---------------------------------------------------------------- leaderboard
+
+  function viewBoard(code) {
+    clear();
+    app.appendChild(el("p", { "class": "sub", style: "margin:0 0 6px" }, [el("a", { href: "#/g/" + code, text: "\u2190 Back to the puzzles" })]));
+    app.appendChild(el("h1", { text: "Leaderboard" }));
+    var box = el("div", {}, [el("p", { "class": "sub", text: "Loading..." })]);
+    app.appendChild(box);
+    rpc("whoswho_leaderboard", { p_code: code }).then(function (r) {
+      box.innerHTML = "";
+      if (!r.ok) { box.appendChild(note(errText(r.error), "bad")); return; }
+      box.appendChild(el("p", { "class": "sub", text: r.title + " \u00b7 total points across every puzzle played" }));
+      if (!r.rows.length) { box.appendChild(note("Nobody has finished a puzzle yet.", "")); return; }
+      box.appendChild(boardTable(r.rows));
+    }).catch(failed(box));
+  }
+
+  function boardTable(rows) {
+    var t = el("table", {}, [el("tr", {}, [
+      el("th", { text: "#" }), el("th", { text: "Name" }), el("th", { text: "Solved", style: "text-align:right" }), el("th", { text: "Points", style: "text-align:right" })
+    ])]);
+    var rank = 0, prev = null;
+    rows.forEach(function (r, i) {
+      if (r.total !== prev) { rank = i + 1; prev = r.total; }
+      t.appendChild(el("tr", {}, [
+        el("td", { text: String(rank) }), el("td", { text: r.name }),
+        el("td", { "class": "n", text: r.solved + "/" + r.played }), el("td", { "class": "n", text: String(r.total) })
+      ]));
+    });
+    return t;
+  }
+
+  // ---------------------------------------------------------------- control room
+
+  function masterKey() { return store("pointless_master"); }
+
+  function keyGate() {
+    clear();
+    app.appendChild(el("h1", { text: "Control room" }));
+    app.appendChild(el("p", { "class": "sub", text: "Paste the master key (the same one Pointless uses). It is stored on this device only." }));
+    var m = el("input", { placeholder: "Master key" });
+    app.appendChild(m);
+    app.appendChild(spacer());
+    app.appendChild(el("button", { text: "Save key", onclick: function () { if (m.value.trim()) { store("pointless_master", m.value.trim()); route(); } } }));
+  }
+
+  function adminFail(where) {
+    return function (e) {
+      where.innerHTML = "";
+      if (String(e && e.message).indexOf("not authorised") !== -1) {
+        where.appendChild(note("That master key was not accepted.", "bad"));
+        where.appendChild(el("button", { "class": "ghost", text: "Enter a different key", onclick: function () { store("pointless_master", null); route(); } }));
+      } else {
+        where.appendChild(note("Could not reach the server: " + (e && e.message ? e.message : "unknown error"), "bad"));
+      }
+    };
+  }
+
+  function viewAdmin() {
+    var master = masterKey();
+    if (!master) return keyGate();
+    clear(true);
+    app.appendChild(el("h1", { text: "Who's Who control room" }));
+    app.appendChild(el("p", { "class": "sub", text: "Create a game, share the questionnaire, then start the daily puzzles once everyone has answered." }));
+
+    var title = el("input", { placeholder: "Game title, e.g. Who's Who 2027", maxlength: "80" });
+    var out = el("div");
+    app.appendChild(title);
+    app.appendChild(spacer());
+    app.appendChild(el("button", {
+      text: "Create game", onclick: function () {
+        rpc("whoswho_admin_create_game", { p_master_key: master, p_title: title.value.trim() || "Who's Who" })
+          .then(function (r) { go("#/admin/" + r.code); }).catch(adminFail(out));
+      }
+    }));
+    app.appendChild(out);
+
+    app.appendChild(el("h2", { text: "Games" }));
+    var box = el("div", {}, [el("p", { "class": "sub", text: "Loading..." })]);
+    app.appendChild(box);
+    rpc("whoswho_admin_dashboard", { p_master_key: master }).then(function (r) {
+      box.innerHTML = "";
+      if (!r.games.length) { box.appendChild(el("p", { "class": "sub", text: "No games yet." })); return; }
+      var list = el("ul", { "class": "list" });
+      r.games.forEach(function (gm) {
+        list.appendChild(el("li", { style: "cursor:pointer", onclick: function () { go("#/admin/" + gm.code); } }, [
+          el("div", {}, [el("b", { text: gm.title }), el("div", { "class": "meta", text: gm.code + " \u00b7 " + gm.responses + " responses" })]),
+          statusBadge(gm.status)
+        ]));
+      });
+      box.appendChild(list);
+    }).catch(adminFail(box));
+
+    app.appendChild(el("div", { "class": "foot" }, [el("a", { href: "index.html#/admin", text: "Pointless control room" })]));
+  }
+
+  function statusBadge(status) {
+    var map = { collecting: ["Collecting answers", "gold"], playing: ["Playing", "good"], finished: ["Finished", ""] };
+    var m = map[status] || [status, ""];
+    return el("span", { "class": "badge " + m[1], text: m[0] });
+  }
+
+  function nextWeekday(iso) {
+    var d = new Date(iso + "T12:00:00");
+    d.setDate(d.getDate() + 1);
+    while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function viewAdminGame(code) {
+    var master = masterKey();
+    if (!master) return keyGate();
+    clear(true);
+    app.appendChild(el("p", { "class": "sub", style: "margin:0 0 6px" }, [el("a", { href: "#/admin", text: "\u2190 All games" })]));
+    var box = el("div", {}, [el("p", { "class": "sub", text: "Loading..." })]);
+    app.appendChild(box);
+
+    function refresh() { viewAdminGame(code); }
+
+    rpc("whoswho_admin_game", { p_master_key: master, p_code: code }).then(function (g) {
+      box.innerHTML = "";
+      if (!g.ok) { box.appendChild(note(errText(g.error), "bad")); return; }
+      var link = baseUrl() + "#/g/" + g.code;
+
+      box.appendChild(el("div", { style: "display:flex; justify-content:space-between; align-items:center; gap:10px" }, [
+        el("h1", { text: g.title }), statusBadge(g.status)
+      ]));
+      box.appendChild(el("p", { "class": "sub" }, ["Code ", el("span", { "class": "code", text: g.code }), " \u00b7 " + g.colleagues.length + " responses"]));
+
+      var linkIn = el("input", { value: link, readonly: "readonly" });
+      var copied = el("div");
+      box.appendChild(el("label", { text: g.status === "collecting" ? "Questionnaire link for the team channel" : "Game link for the team channel" }));
+      box.appendChild(el("div", { "class": "row" }, [linkIn, el("button", { "class": "small", style: "flex:none", text: "Copy", onclick: function () {
+        copy(link); copied.innerHTML = ""; copied.appendChild(note("Copied.", "good"));
+      } })]));
+      box.appendChild(copied);
+
+      if (g.status === "collecting") adminCollecting(box, g, master, refresh);
+      else adminPlaying(box, g, master, refresh);
+
+      box.appendChild(el("h2", { text: "Danger zone" }));
+      var armed = false;
+      box.appendChild(el("button", { "class": "danger", text: "Delete this game", onclick: function (e) {
+        if (!armed) { armed = true; e.target.textContent = "Tap again to delete everything for " + g.code; return; }
+        rpc("whoswho_admin_delete_game", { p_master_key: master, p_code: g.code }).then(function () { go("#/admin"); });
+      } }));
+    }).catch(adminFail(box));
+  }
+
+  function adminCollecting(box, g, master, refresh) {
+    // --- questions
+    box.appendChild(el("h2", { text: "Questions" }));
+    box.appendChild(el("p", { "class": "sub", text: "One question is the free opening clue (like the player's position). The rest become clue cards; set what each costs to reveal. More revealing questions should cost more. Changing questions after people have answered means they will need to answer the new ones." }));
+    var qs = g.questions.map(function (q) { return { id: q.id, prompt: q.prompt, label: q.label, cost: q.cost, is_starter: q.is_starter }; });
+    var editor = el("div");
+    var qOut = el("div");
+    box.appendChild(editor);
+
+    function drawQs() {
+      editor.innerHTML = "";
+      qs.forEach(function (q, i) {
+        var label = el("input", { value: q.label, maxlength: "30", oninput: function () { q.label = this.value; } });
+        var prompt = el("input", { value: q.prompt, maxlength: "160", oninput: function () { q.prompt = this.value; } });
+        var cost = el("input", { "class": "cost", value: String(q.cost), inputmode: "numeric", disabled: q.is_starter ? "disabled" : null,
+          oninput: function () { q.cost = parseInt(this.value, 10) || 0; } });
+        var radio = el("input", { type: "radio", name: "starter", checked: q.is_starter ? "checked" : null,
+          onchange: function () { qs.forEach(function (x) { x.is_starter = false; }); q.is_starter = true; q.cost = 0; drawQs(); } });
+        editor.appendChild(el("div", { "class": "qrow" + (q.is_starter ? " starter" : "") }, [
+          el("div", { "class": "row" }, [
+            el("div", { style: "flex:2" }, [el("label", { style: "margin-top:0", text: "Card title" }), label]),
+            el("div", { style: "flex:0 0 92px" }, [el("label", { style: "margin-top:0", text: "Cost" }), cost])
+          ]),
+          el("label", { text: "Question people answer" }), prompt,
+          el("div", { "class": "tools" }, [
+            el("label", {}, [radio, "Free opening clue"]),
+            el("span", { style: "flex:1" }),
+            el("button", { "class": "ghost small", text: "\u2191", disabled: i === 0 ? "disabled" : null,
+              onclick: function () { qs.splice(i - 1, 0, qs.splice(i, 1)[0]); drawQs(); } }),
+            el("button", { "class": "ghost small", text: "\u2193", disabled: i === qs.length - 1 ? "disabled" : null,
+              onclick: function () { qs.splice(i + 1, 0, qs.splice(i, 1)[0]); drawQs(); } }),
+            el("button", { "class": "danger small", text: "Remove", onclick: function () { qs.splice(i, 1); drawQs(); } })
+          ])
+        ]));
+      });
+      var cards = qs.filter(function (q) { return !q.is_starter; });
+      var total = cards.reduce(function (a, q) { return a + (q.cost || 0); }, 0);
+      editor.appendChild(el("p", { "class": "sub", text: cards.length + " clue cards, " + total + " points if all are revealed." + (cards.length % 3 ? " Multiples of 3 fill the grid neatly." : "") }));
+    }
+    drawQs();
+
+    box.appendChild(el("div", { "class": "row" }, [
+      el("button", { "class": "ghost", text: "Add question", onclick: function () { qs.push({ prompt: "", label: "", cost: 5, is_starter: false }); drawQs(); } }),
+      el("button", { text: "Save questions", onclick: function () {
+        qOut.innerHTML = "";
+        rpc("whoswho_admin_save_questions", { p_master_key: master, p_code: g.code, p_questions: qs }).then(function (r) {
+          if (!r.ok) { qOut.appendChild(note(errText(r.error), "bad")); return; }
+          refresh();
+        }).catch(adminFail(qOut));
+      } })
+    ]));
+    box.appendChild(qOut);
+
+    // --- responses
+    box.appendChild(el("h2", { text: "Responses (" + g.colleagues.length + ")" }));
+    if (!g.colleagues.length) box.appendChild(el("p", { "class": "sub", text: "Nobody yet. Share the link above." }));
+    var labels = {};
+    g.questions.forEach(function (q) { labels[q.id] = q.label; });
+    g.colleagues.forEach(function (c) {
+      var missing = g.questions.filter(function (q) { return !c.answers[q.id]; }).length;
+      var armed = false;
+      box.appendChild(el("details", {}, [
+        el("summary", { text: c.name + (missing ? " \u00b7 " + missing + " new question" + (missing > 1 ? "s" : "") + " unanswered" : "") }),
+        el("div", { "class": "inner" }, [
+          el("table", {}, g.questions.map(function (q) {
+            return el("tr", {}, [el("th", { text: q.label }), el("td", { text: c.answers[q.id] || "\u2014" })]);
+          })),
+          spacer(),
+          el("button", { "class": "danger small", text: "Remove " + c.name, onclick: function (e) {
+            if (!armed) { armed = true; e.target.textContent = "Tap again to remove"; return; }
+            rpc("whoswho_admin_delete_colleague", { p_master_key: master, p_code: g.code, p_colleague: c.id }).then(refresh);
+          } })
+        ])
+      ]));
+    });
+
+    // --- start
+    box.appendChild(el("h2", { text: "Start the game" }));
+    box.appendChild(el("p", { "class": "sub", text: "Closes the questionnaire, shuffles everyone into numbered puzzles and releases one per day from the start date. Each puzzle unlocks at midnight (Irish time)." }));
+    var startIn = el("input", { type: "date", value: nextWeekday(g.today) });
+    var wd = el("input", { type: "checkbox", checked: "checked" });
+    var sOut = el("div");
+    box.appendChild(el("div", { "class": "row", style: "align-items:flex-end" }, [
+      el("div", {}, [el("label", { text: "First puzzle on" }), startIn]),
+      el("div", {}, [el("label", { style: "display:flex; gap:8px; align-items:center; padding-bottom:14px" }, [wd, "Weekdays only"])])
+    ]));
+    box.appendChild(spacer());
+    box.appendChild(el("button", { text: "Start with " + g.colleagues.length + " puzzles", disabled: g.colleagues.length < 2 ? "disabled" : null, onclick: function () {
+      sOut.innerHTML = "";
+      rpc("whoswho_admin_start", { p_master_key: master, p_code: g.code, p_start: startIn.value, p_weekdays_only: wd.checked }).then(function (r) {
+        if (!r.ok) { sOut.appendChild(note(errText(r.error), "bad")); return; }
+        refresh();
+      }).catch(adminFail(sOut));
+    } }));
+    box.appendChild(sOut);
+  }
+
+  function adminPlaying(box, g, master, refresh) {
+    var out = el("div");
+    var released = g.colleagues.filter(function (c) { return c.release_on <= g.today; }).length;
+    box.appendChild(note(released + " of " + g.colleagues.length + " puzzles are out.", "good"));
+
+    if (g.status === "playing") {
+      box.appendChild(el("div", { "class": "row" }, [
+        el("button", { "class": "ghost", text: "Release the next one now", disabled: released >= g.colleagues.length ? "disabled" : null, onclick: function () {
+          rpc("whoswho_admin_release_next", { p_master_key: master, p_code: g.code }).then(function (r) {
+            if (!r.ok) { out.innerHTML = ""; out.appendChild(note(errText(r.error), "bad")); return; }
+            refresh();
+          }).catch(adminFail(out));
+        } }),
+        el("button", { "class": "ghost", text: "Finish the game", onclick: function () {
+          rpc("whoswho_admin_set_status", { p_master_key: master, p_code: g.code, p_status: "finished" }).then(refresh).catch(adminFail(out));
+        } })
+      ]));
+    } else {
+      box.appendChild(el("button", { "class": "ghost", text: "Reopen the game", onclick: function () {
+        rpc("whoswho_admin_set_status", { p_master_key: master, p_code: g.code, p_status: "playing" }).then(refresh).catch(adminFail(out));
+      } }));
+    }
+    box.appendChild(out);
+
+    // schedule (names hidden behind a toggle so the screen is safe to share)
+    box.appendChild(el("h2", { text: "Schedule" }));
+    var showNames = false;
+    var tableBox = el("div");
+    var toggle = el("button", { "class": "ghost small", text: "Show names (spoilers)", onclick: function () {
+      showNames = !showNames; toggle.textContent = showNames ? "Hide names" : "Show names (spoilers)"; draw();
+    } });
+    box.appendChild(toggle);
+    box.appendChild(tableBox);
+    function draw() {
+      tableBox.innerHTML = "";
+      var t = el("table", { style: "margin-top:10px" }, [el("tr", {}, [
+        el("th", { text: "#" }), el("th", { text: "Day" }), el("th", { text: "Colleague" }),
+        el("th", { text: "Solved", style: "text-align:right" }), el("th", { text: "Avg", style: "text-align:right" })
+      ])]);
+      g.colleagues.forEach(function (c) {
+        var out = c.release_on <= g.today;
+        t.appendChild(el("tr", {}, [
+          el("td", { text: String(c.puzzle_no) }),
+          el("td", { text: (c.release_on === g.today ? "Today" : fmtDate(c.release_on)) + (out ? "" : " \u00b7 locked") }),
+          el("td", { text: showNames ? c.name : "\u2022\u2022\u2022\u2022\u2022" }),
+          el("td", { "class": "n", text: c.solved + "/" + c.played }),
+          el("td", { "class": "n", text: c.avg === null ? "\u2014" : String(c.avg) })
+        ]));
+      });
+      tableBox.appendChild(t);
+    }
+    draw();
+
+    box.appendChild(el("h2", { text: "Leaderboard" }));
+    var lb = el("div");
+    box.appendChild(lb);
+    rpc("whoswho_leaderboard", { p_code: g.code }).then(function (r) {
+      if (!r.rows.length) { lb.appendChild(el("p", { "class": "sub", text: "Nobody has finished a puzzle yet." })); return; }
+      lb.appendChild(boardTable(r.rows));
+    });
+
+    box.appendChild(el("h2", { text: "Start over" }));
+    box.appendChild(el("p", { "class": "sub", text: "Back to collecting answers. This wipes every guess and score, and the questionnaire reopens." }));
+    var armed = false;
+    box.appendChild(el("button", { "class": "danger", text: "Reopen the questionnaire", onclick: function (e) {
+      if (!armed) { armed = true; e.target.textContent = "Tap again: this deletes all scores"; return; }
+      rpc("whoswho_admin_set_status", { p_master_key: master, p_code: g.code, p_status: "collecting" }).then(refresh).catch(adminFail(out));
+    } }));
+  }
+
+  // ---------------------------------------------------------------- routing
+
+  function route() {
+    var parts = location.hash.replace(/^#\/?/, "").split("/");
+    var code = (parts[1] || "").toUpperCase();
+    if (parts[0] === "g" && code && parts[2] === "p" && parts[3]) return viewPuzzle(code, parseInt(parts[3], 10));
+    if (parts[0] === "g" && code && parts[2] === "board") return viewBoard(code);
+    if (parts[0] === "g" && code) return viewGame(code);
+    if (parts[0] === "admin" && code) return viewAdminGame(code);
+    if (parts[0] === "admin") return viewAdmin();
+    return viewHome();
+  }
+
+  window.addEventListener("hashchange", route);
+  route();
+})();
+</script>
+</body>
+</html>
